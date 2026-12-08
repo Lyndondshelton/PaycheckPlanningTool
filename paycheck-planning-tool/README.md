@@ -28,6 +28,8 @@ Authentication and paycheck plans use Neon Postgres. Valid plan changes save aut
 | Pages, navigation, and server entry points | `app/` |
 | Login, signup, session loading, and sign-out UI | `components/login/` |
 | Planner forms, timeline, charts, and savings UI | `components/planner/` |
+| Debt forms, strategy comparison, payment history, and browser storage | `components/debt/` |
+| Debt validation, recurrence, and payoff simulation | `lib/debt/debt.ts` |
 | Server authentication configuration | `lib/auth/auth.ts` |
 | Browser authentication calls | `lib/auth/client.ts` |
 | Server-side session verification | `lib/auth/session.ts` |
@@ -96,3 +98,4 @@ Migration commands are manual and use `.env.local`. The runner records applied a
 - [Authentication](docs/authentication.md)
 - [Planner behavior and calculation rules](docs/planner.md)
 - [Testing](docs/testing.md)
+- [Debt paydown behavior and proposed database integration](docs/debt-implementation.md)

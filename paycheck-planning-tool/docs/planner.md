@@ -21,6 +21,7 @@ An example plan is available when the planner is empty. Forms remain visible whi
 - Income conversion uses 52 weekly, 26 biweekly, 24 semimonthly, or 12 monthly payments per year. These are estimates; an actual per-paycheck amount is the most direct input.
 - Preset forecasts include the start date and the following `range - 1` calendar days. Custom forecasts include both endpoints. Invalid, reversed, or excessive custom ranges suspend the forecast.
 - Next payday and next due dates anchor recurrence. Earlier anchors establish the schedule without reapplying transactions already reflected in the opening balance.
+- A recurring bill can have an optional end date. Scheduled payments on or before that date affect the balance. If the end date falls between due dates, the preceding scheduled payment is the last one. Clearing the date resumes open-ended recurrence.
 - Weekly and biweekly paydays occur every 7 or 14 calendar days. A month may therefore contain extra paydays without extra settings fields.
 - Monthly schedules keep the original day, clamp it to the last day of shorter months, and return to the original day later. A yearly February 29 bill falls on February 28 in non-leap years.
 - Both semimonthly deposits occur if the scheduled days clamp onto the same month-end date.

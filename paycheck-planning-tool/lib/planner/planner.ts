@@ -29,6 +29,8 @@ export type Bill = {
   name: string;
   amount: string;
   dueDate: string;
+  /** Last calendar date on which a scheduled payment can occur. */
+  endDate?: string;
   schedule: BillSchedule
 };
 export type Purchase = {
@@ -256,7 +258,8 @@ export function planErrors(plan: Plan): Record<string, string> {
       }
     }
   }
-  if (plan.bills.some(bill => !bill.name.trim() || !isMoney(bill.amount) || cents(bill.amount) <= 0 || !isDate(bill.dueDate))) {
+  if (plan.bills.some(bill => !bill.name.trim() || !isMoney(bill.amount) || cents(bill.amount) <= 0 || !isDate(bill.dueDate)
+    || (bill.endDate !== undefined && !isDate(bill.endDate)))) {
     errors.bills = "A saved bill has invalid details. Edit or remove it to continue.";
   }
   if (plan.purchases.some(purchase => purchaseError(purchase))) {
@@ -279,6 +282,8 @@ function scheduledCash(plan: Plan): ForecastDay[] {
       }
     }
     for (const bill of plan.bills) {
+      // Apply the inclusive cutoff before checking the original recurrence schedule.
+      if (bill.endDate && date > bill.endDate) continue;
       const due = bill.schedule === "weekly"
         ? date >= bill.dueDate && ((dateValue(date) - dateValue(bill.dueDate)) / DAY) % 7 === 0
         : recurringMonth(date, bill.dueDate, { monthly: 1, semiannually: 6, yearly: 12 }[bill.schedule]);
@@ -358,6 +363,7 @@ export function isSavedPlan(value: unknown): value is Plan {
     && typeof item.targetDate === "string"
     && Array.isArray(item.bills) && item.bills.every(bill => bill && typeof bill === "object"
       && ["id", "name", "amount", "dueDate"].every(key => typeof bill[key] === "string")
+      && (bill.endDate === undefined || typeof bill.endDate === "string")
       && typeof bill.schedule === "string" && Object.hasOwn(BILL_SCHEDULES, bill.schedule))
     && new Set(item.bills.map(bill => bill.id)).size === item.bills.length
     && Array.isArray(item.purchases) && item.purchases.every(purchase => purchase && typeof purchase === "object"

@@ -12,6 +12,20 @@ test("purpose example: $100 Monday, two $25 bills, $50 left Friday; omit inactiv
     ["2026-10-26", 10000], ["2026-10-28", 7500], ["2026-10-30", 5000], ["2026-11-02", 15000],
   ]);
 });
+test("recurring bill cutoff includes scheduled payments only and stops further deductions", () => {
+  for (const [endDate, expectedDates] of [
+    ["2027-03-01", ["2027-01-01", "2027-02-01", "2027-03-01"]],
+    ["2027-02-28", ["2027-01-01", "2027-02-01"]],
+    ["2026-12-31", []],
+  ]) {
+    const rows = forecast(plan({
+      startDate: "2027-01-01", nextPayday: "2027-03-31", startingBalance: "100", horizon: 90,
+      bills: [bill({ dueDate: "2027-01-01", endDate })],
+    }));
+    assert.deepEqual(rows.filter(row => row.transactions.some(item => item.kind === "bill")).map(row => row.date), expectedDates);
+    assert.equal(rows.at(-1).balance, 20000 - 2500 * expectedDates.length);
+  }
+});
 test("all requested horizons include the start and exclude the day after the window", () => {
   for (const horizon of HORIZONS) {
     const rows = forecast(plan({ horizon, nextPayday: addDays("2026-10-26", horizon - 1) }));

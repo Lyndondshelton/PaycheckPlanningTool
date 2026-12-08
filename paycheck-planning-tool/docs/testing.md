@@ -16,6 +16,8 @@ The Node suite covers forecast calculations, calendar dates, savings coverage, v
 
 The production build compiles and checks the Next.js app. Better Auth may validate its configured database schema while modules initialize; that is not a migration. These checks do not verify a real authenticated browser save against Neon.
 
+Debt domain tests in `tests/debt.test.mjs` cover both payoff strategies, interest, recurrence, recorded principal, and validation without database access. See [debt implementation](debt-implementation.md) for browser-only storage behavior, backup restoration, and manual debt-page checks.
+
 ## Manual authentication and database checks
 
 Use a dedicated account: these steps intentionally create or change real records in the configured database.
