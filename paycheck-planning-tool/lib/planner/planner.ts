@@ -19,7 +19,7 @@ export const SAVINGS_SCHEDULES = {
 export const HORIZONS = [14, 28, 30, 60, 90] as const;
 
 // Keep custom projections bounded so a mistyped year cannot freeze the interactive planner.
-export const MAX_FORECAST_DAYS = 365;
+export const MAX_FORECAST_DAYS = 1825;
 
 export type ForecastRange = (typeof HORIZONS)[number] | "custom";
 export type PaySchedule = keyof typeof PAY_SCHEDULES;

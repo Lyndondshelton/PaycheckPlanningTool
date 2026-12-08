@@ -9,7 +9,12 @@ type Props = {
 };
 
 export function ForecastControls({ plan, errors, onChange, onRangeChange }: Props) {
-  const maxTarget = isDate(plan.startDate) ? addDays(plan.startDate, MAX_FORECAST_DAYS - 1) : "9998-12-31";
+  const lastSupportedDate = "9998-12-31";
+  // Keep the input within the supported calendar even when the full window extends beyond it.
+  const latestStartForFullWindow = addDays(lastSupportedDate, 1 - MAX_FORECAST_DAYS);
+  const maxTarget = isDate(plan.startDate) && plan.startDate <= latestStartForFullWindow
+    ? addDays(plan.startDate, MAX_FORECAST_DAYS - 1)
+    : lastSupportedDate;
   const customDays = forecastDays(plan);
 
   return (
@@ -39,7 +44,7 @@ export function ForecastControls({ plan, errors, onChange, onRangeChange }: Prop
       {plan.horizon === "custom" && (
         <div id="custom-target" className="custom-target">
           <Field id="target-date" label="Look ahead until" error={errors.targetDate} hint={`Includes this date. Up to ${MAX_FORECAST_DAYS.toLocaleString("en-US")} days from the start.`}>
-            <input id="target-date" type="date" min={isDate(plan.startDate) ? plan.startDate : "1900-01-01"} max={maxTarget < "9998-12-31" ? maxTarget : "9998-12-31"} value={plan.targetDate} onChange={event => onChange("targetDate", event.target.value)} aria-invalid={!!errors.targetDate} aria-describedby="target-date-hint" />
+            <input id="target-date" type="date" min={isDate(plan.startDate) ? plan.startDate : "1900-01-01"} max={maxTarget} value={plan.targetDate} onChange={event => onChange("targetDate", event.target.value)} aria-invalid={!!errors.targetDate} aria-describedby="target-date-hint" />
           </Field>
           {!errors.targetDate && !errors.startDate && <p className="field-hint">{customDays} {customDays === 1 ? "day" : "days"}, including the start and target dates.</p>}
         </div>
