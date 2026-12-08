@@ -6,7 +6,7 @@ The planner projects cash and savings balances on transaction days. It does not 
 
 1. Enter take-home income per paycheck, week, month, or year.
 2. Choose a weekly, biweekly, semimonthly, or monthly pay schedule and the next payday. For semimonthly pay, choose two days of the month; 31 means month end.
-3. Add recurring bills with amounts, next due dates, and weekly, monthly, semiannual, or annual schedules. Expand the saved bill list to edit or remove entries.
+3. Add recurring bills with amounts, next due dates, and weekly, every two weeks, monthly, semiannual, or annual schedules. Expand the saved bill list to edit or remove entries.
 4. Add purchases with names, positive amounts, and dates. Each expense is deducted once. Expand the saved purchase list to edit or remove entries.
 5. Set the opening cash balance and forecast start date. The balance is measured before transactions on that date; exclude deposits already reflected in it.
 6. Choose 14, 28, 30, 60, or 90 days, or select Custom and a target date. The target date is included. A custom forecast can cover 1 to 365 days, as defined by `MAX_FORECAST_DAYS`. Switching to a preset retains the custom date.
@@ -23,6 +23,7 @@ An example plan is available when the planner is empty. Forms remain visible whi
 - Next payday and next due dates anchor recurrence. Earlier anchors establish the schedule without reapplying transactions already reflected in the opening balance.
 - A recurring bill can have an optional end date. Scheduled payments on or before that date affect the balance. If the end date falls between due dates, the preceding scheduled payment is the last one. Clearing the date resumes open-ended recurrence.
 - Weekly and biweekly paydays occur every 7 or 14 calendar days. A month may therefore contain extra paydays without extra settings fields.
+- Biweekly bills repeat every 14 calendar days from the next due date. If an end date is set, the usual cutoff applies.
 - Monthly schedules keep the original day, clamp it to the last day of shorter months, and return to the original day later. A yearly February 29 bill falls on February 28 in non-leap years.
 - Both semimonthly deposits occur if the scheduled days clamp onto the same month-end date.
 - Purchases do not recur. Expenses outside the forecast remain saved but do not affect that window. Purchases before the start date are assumed to be included in the opening balance.

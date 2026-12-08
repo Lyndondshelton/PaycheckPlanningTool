@@ -7,8 +7,9 @@ export const INCOME_BASES = {
   paycheck: "Per paycheck", yearly: "Annual salary", monthly: "Monthly income", weekly: "Weekly income",
 } as const;
 
+// The bill form and saved-plan validation both use these schedule keys.
 export const BILL_SCHEDULES = {
-  weekly: "Weekly", monthly: "Monthly", semiannually: "Every 6 months", yearly: "Yearly",
+  weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", semiannually: "Every 6 months", yearly: "Yearly",
 } as const;
 
 export const SAVINGS_SCHEDULES = {
@@ -284,8 +285,9 @@ function scheduledCash(plan: Plan): ForecastDay[] {
     for (const bill of plan.bills) {
       // Apply the inclusive cutoff before checking the original recurrence schedule.
       if (bill.endDate && date > bill.endDate) continue;
-      const due = bill.schedule === "weekly"
-        ? date >= bill.dueDate && ((dateValue(date) - dateValue(bill.dueDate)) / DAY) % 7 === 0
+      // Weekly and biweekly bills keep a fixed calendar-day interval from the due date.
+      const due = bill.schedule === "weekly" || bill.schedule === "biweekly"
+        ? date >= bill.dueDate && ((dateValue(date) - dateValue(bill.dueDate)) / DAY) % (bill.schedule === "weekly" ? 7 : 14) === 0
         : recurringMonth(date, bill.dueDate, { monthly: 1, semiannually: 6, yearly: 12 }[bill.schedule]);
       if (due) transactions.push({ id: bill.id, name: bill.name, kind: "bill", amount: cents(bill.amount) });
     }

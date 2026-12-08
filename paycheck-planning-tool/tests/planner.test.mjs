@@ -75,6 +75,19 @@ test("weekly bills do not occur before their next due date and survive storage v
   assert.equal(isSavedPlan(JSON.parse(JSON.stringify(saved))), true);
   assert.deepEqual(forecast(saved), []);
 });
+test("biweekly bills survive storage validation and apply the cutoff across year end", () => {
+  for (const [endDate, expected] of [
+    ["2027-01-13", [["2026-12-30", 7500], ["2027-01-13", 5000]]],
+    ["2027-01-12", [["2026-12-30", 7500]]],
+  ]) {
+    const saved = restorePlan(JSON.parse(JSON.stringify(plan({
+      income: "0", startingBalance: "100", startDate: "2026-12-28", horizon: 60,
+      bills: [bill({ schedule: "biweekly", dueDate: "2026-12-16", endDate })],
+    }))));
+    assert.ok(saved);
+    assert.deepEqual(forecast(saved).map(({ date, balance }) => [date, balance]), expected);
+  }
+});
 test("monthly bills recur from old anchors and preserve month-end days", () => {
   const rows = forecast(plan({ income: "0", startDate: "2027-02-01", horizon: 60, bills: [bill({ dueDate: "2020-01-31" })] }));
   assert.deepEqual(rows.map(row => row.date), ["2027-02-28", "2027-03-31"]);
