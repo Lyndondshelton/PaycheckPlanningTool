@@ -6,6 +6,7 @@ import { cents, forecastEndDate, isDate, isMoney, SAVINGS_SCHEDULES,
   type Plan, type PlanForecast, type SavingsContribution, type SavingsPlan } from "@/lib/planner/planner";
 import { formatDate, money } from "@/lib/formatting/format";
 import { Field, Icon } from "./ui";
+import { TimelinePagination } from "./timeline-pagination";
 
 type Props = { plan: Plan; projection: PlanForecast; lowestCashBalance: number | null; onChange: (savings: SavingsPlan) => void; onNotice: (notice: string) => void };
 const emptyDraft = () => ({ name: "", amount: "", date: "", schedule: "monthly" as SavingsContribution["schedule"] });
@@ -113,13 +114,15 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
         </form>
         {valid && rows.length > 0 && <details className="rounded-lg border border-[var(--border)]">
           <summary className="cursor-pointer px-3 py-3 text-xs font-semibold">Projected savings timeline</summary>
-          <ol className="m-0 max-h-80 list-none overflow-y-auto px-3" id="savings-timeline">{rows.map(row => <li key={row.date} className="border-t border-[var(--border)] py-3 text-xs">
-            <time dateTime={row.date}>{formatDate(row.date)}</time>
+          <TimelinePagination key={`${plan.startDate}/${endDate}`} rows={rows} label="Savings timeline pages">
+            {(pageRows, page) => <ol key={page} className="m-0 max-h-80 list-none overflow-y-auto px-3" id="savings-timeline">{pageRows.map(row => <li key={row.date} className="border-t border-[var(--border)] py-3 text-xs">
+            <time dateTime={row.date}>{formatDate(row.date, true)}</time>
             {row.amount > 0 && <p className="mt-1 text-[#27614b]">Contributions: +{money(row.amount)}</p>}
             {row.contributions.length > 0 && <p className="mt-1 text-[10px] text-[var(--muted)]">{row.contributions.map(item => item.name).join(", ")}</p>}
             {(row.withdrawal ?? 0) > 0 && <p className="mt-1 text-[#1b747c]">Overdraft coverage: −{money(row.withdrawal ?? 0)}</p>}
             <p className="mt-1">Savings balance: {money(row.balance)}</p>
-          </li>)}</ol>
+            </li>)}</ol>}
+          </TimelinePagination>
         </details>}
         <p className="text-[10px] leading-relaxed text-[var(--muted)]">Update your current savings balance manually as it changes. Contributions and selected coverage are plans, not completed bank transactions. Only selected coverage transfers change the main forecast.</p>
       </div>

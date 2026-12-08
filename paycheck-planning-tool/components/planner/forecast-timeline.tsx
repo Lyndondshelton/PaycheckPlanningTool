@@ -4,6 +4,7 @@ import { formatDate, money, weekday } from "@/lib/formatting/format";
 import { EventBadge, EventLegend } from "./event-badge";
 import { Icon } from "./ui";
 import { SavingsCoverageControl } from "./savings-coverage-control";
+import { TimelinePagination } from "./timeline-pagination";
 
 function BalanceChart({ rows, plan }: { rows: ForecastDay[]; plan: Plan }) {
   const chartId = useId();
@@ -25,7 +26,7 @@ function BalanceChart({ rows, plan }: { rows: ForecastDay[]; plan: Plan }) {
     <div className="chart">
       <svg viewBox="0 0 740 180" role="img" aria-labelledby={`${chartId}-title ${chartId}-desc`}>
         <title id={`${chartId}-title`}>Projected balance over {days} {days === 1 ? "day" : "days"}</title>
-        <desc id={`${chartId}-desc`}>Starting at {money(initial)} and ending at {money(ending)}. Red portions show a negative balance. The table below lists every transaction day.</desc>
+        <desc id={`${chartId}-desc`}>Starting at {money(initial)} and ending at {money(ending)}. Red portions show a negative balance. Browse the timeline below for individual transaction days.</desc>
         <defs><clipPath id={`${chartId}-negative`}><rect x="90" y={y(0)} width="625" height={Math.max(0, 144 - y(0))} /></clipPath></defs>
         {[high, (high + low) / 2, low].map((value, index) => (
           <g key={index}>
@@ -70,49 +71,51 @@ export function ForecastTimeline({ rows, plan, lowest, coverage, onCoverageChang
           <p>Your balance stays at {money(opening)}. Add a bill or purchase, or choose a longer forecast.</p>
         </div>
       ) : (
-        <div className="table-scroll">
-          <table className="forecast-table">
-            <caption className="sr-only">Income, bills, one-time purchases, and closing balances on days with transactions. Potential overdrafts mark days ending below zero.</caption>
-            <colgroup><col style={{ width: "56%" }} /><col style={{ width: "21%" }} /><col style={{ width: "23%" }} /></colgroup>
-            <thead><tr><th scope="col">Date & transaction</th><th scope="col">In / out</th><th scope="col">Balance</th></tr></thead>
-            <tbody>
-              {rows.map(row => (
-                <Fragment key={row.date}>
-                  <tr className={`forecast-day${row.balance < 0 ? " overdraft-day" : ""}`}>
-                    <td colSpan={2}>
-                      <div className="transaction-date"><time dateTime={row.date}>{formatDate(row.date)}</time><span>{weekday(row.date)}</span></div>
-                      <div className="transaction-list">
-                        {row.transactions.length === 0 && <p className="text-[11px] leading-relaxed text-[var(--muted)]">{row.balance < 0 ? "Opening or carried balance below zero." : "No transfer needed on this date."}</p>}
-                        {row.transactions.map(transaction => (
-                          <div key={transaction.id} className={`transaction-item event-${transaction.kind}`}>
-                            <div className="transaction-name"><strong>{transaction.name}</strong><EventBadge kind={transaction.kind} /></div>
-                            <span className="transaction-amount">{transaction.kind === "income" || transaction.kind === "savings" ? "+" : "−"}{money(transaction.amount)}</span>
-                          </div>
-                        ))}
-                      </div>
+        <TimelinePagination key={`${plan.startDate}/${endDate}`} rows={rows} label="Transaction timeline pages">
+          {pageRows => <div className="table-scroll">
+            <table className="forecast-table">
+              <caption className="sr-only">Income, bills, one-time purchases, and closing balances on days with transactions. Potential overdrafts mark days ending below zero.</caption>
+              <colgroup><col style={{ width: "56%" }} /><col style={{ width: "21%" }} /><col style={{ width: "23%" }} /></colgroup>
+              <thead><tr><th scope="col">Date & transaction</th><th scope="col">In / out</th><th scope="col">Balance</th></tr></thead>
+              <tbody>
+                {pageRows.map(row => (
+                  <Fragment key={row.date}>
+                    <tr className={`forecast-day${row.balance < 0 ? " overdraft-day" : ""}`}>
+                      <td colSpan={2}>
+                        <div className="transaction-date"><time dateTime={row.date}>{formatDate(row.date, true)}</time><span>{weekday(row.date)}</span></div>
+                        <div className="transaction-list">
+                          {row.transactions.length === 0 && <p className="text-[11px] leading-relaxed text-[var(--muted)]">{row.balance < 0 ? "Opening or carried balance below zero." : "No transfer needed on this date."}</p>}
+                          {row.transactions.map(transaction => (
+                            <div key={transaction.id} className={`transaction-item event-${transaction.kind}`}>
+                              <div className="transaction-name"><strong>{transaction.name}</strong><EventBadge kind={transaction.kind} /></div>
+                              <span className="transaction-amount">{transaction.kind === "income" || transaction.kind === "savings" ? "+" : "−"}{money(transaction.amount)}</span>
+                            </div>
+                          ))}
+                        </div>
 
-                    </td>
-                    <td className="balance-cell">
-                      <strong className={row.balance < 0 ? "negative" : ""}>{money(row.balance)}</strong>
-                      <span>End of day</span>
-                      {row.balance < 0 && <EventBadge kind="overdraft" />}
-                      {/* Only the placement for the current screen width is visible or focusable. */}
-                      {(row.balance < 0 || plan.savingsCoverDates.includes(row.date)) && <div className="hidden sm:block">
+                      </td>
+                      <td className="balance-cell">
+                        <strong className={row.balance < 0 ? "negative" : ""}>{money(row.balance)}</strong>
+                        <span>End of day</span>
+                        {row.balance < 0 && <EventBadge kind="overdraft" />}
+                        {/* Only the placement for the current screen width is visible or focusable. */}
+                        {(row.balance < 0 || plan.savingsCoverDates.includes(row.date)) && <div className="hidden sm:block">
+                          <SavingsCoverageControl date={row.date} balance={row.balance} selected={plan.savingsCoverDates.includes(row.date)} coverage={coverage[row.date]} onChange={onCoverageChange} />
+                        </div>}
+
+                      </td>
+                    </tr>
+                    {(row.balance < 0 || plan.savingsCoverDates.includes(row.date)) && <tr className="coverage-row sm:hidden" data-coverage-date={row.date}>
+                      <td colSpan={3}>
                         <SavingsCoverageControl date={row.date} balance={row.balance} selected={plan.savingsCoverDates.includes(row.date)} coverage={coverage[row.date]} onChange={onCoverageChange} />
-                      </div>}
-
-                    </td>
-                  </tr>
-                  {(row.balance < 0 || plan.savingsCoverDates.includes(row.date)) && <tr className="coverage-row sm:hidden" data-coverage-date={row.date}>
-                    <td colSpan={3}>
-                      <SavingsCoverageControl date={row.date} balance={row.balance} selected={plan.savingsCoverDates.includes(row.date)} coverage={coverage[row.date]} onChange={onCoverageChange} />
-                    </td>
-                  </tr>}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                      </td>
+                    </tr>}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>}
+        </TimelinePagination>
       )}
       <div className="timeline-footer"><Icon name="wallet" size={16} /><p>Starting with <strong>{money(opening)}</strong>. Balances carry forward between transaction days.</p></div>
     </section>
