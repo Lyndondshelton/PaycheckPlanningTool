@@ -18,7 +18,7 @@ Paths and npm commands in this guide are relative to the Next.js project directo
 | Credentials and connection URL | Ignored `.env.local`, or environment variables on the host |
 | Authentication schema | Better Auth configuration in `lib/auth/auth.ts` and its own migration CLI |
 
-The connection helper returns the application's Postgres pool. It does not create tables. Both authentication and paycheck plans use this pool. The application tables have already been migrated; no additional migration is needed for plan loading and saving.
+The connection helper returns the application's Postgres pool. Authentication and paycheck plans share this pool. Before deploying recurring bill end dates, the database administrator adds a nullable `end_date DATE` column to `public.recurring_bills` in a new numbered migration. Existing rows keep `NULL` and continue to recur without a cutoff.
 
 ## Why the config exists
 

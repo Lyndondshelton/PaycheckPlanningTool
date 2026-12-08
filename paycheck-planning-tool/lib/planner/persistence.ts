@@ -40,7 +40,11 @@ export function normalizePlan(value: unknown): Plan {
     nextPayday: plan.nextPayday, firstPayDay: day(plan.firstPayDay, 1), secondPayDay: day(plan.secondPayDay, 15),
     startingBalance: amount(plan.startingBalance), startDate: plan.startDate,
     horizon: plan.horizon, targetDate: plan.targetDate,
-    bills: plan.bills.map(item => ({ id: item.id, name: item.name.trim(), amount: amount(item.amount), dueDate: item.dueDate, schedule: item.schedule })).sort(byId),
+    // Omit missing end dates so existing plans retain the same version hash.
+    bills: plan.bills.map(item => ({
+      id: item.id, name: item.name.trim(), amount: amount(item.amount), dueDate: item.dueDate, schedule: item.schedule,
+      ...(item.endDate === undefined ? {} : { endDate: item.endDate }),
+    })).sort(byId),
     purchases: plan.purchases.map(item => ({ id: item.id, name: item.name.trim(), amount: amount(item.amount), date: item.date })).sort(byId),
     savings: {
       balance: amount(plan.savings.balance), goal: plan.savings.goal === "" ? "" : amount(plan.savings.goal),

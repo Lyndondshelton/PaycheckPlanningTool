@@ -14,7 +14,7 @@ type IncomeRow = {
 };
 type SettingsRow = { starting_balance_cents: string; forecast_start_date: string; selected_range: string; custom_target_date: string | null };
 type SavingsRow = { current_savings_cents: string; savings_goal_cents: string | null };
-type BillRow = { bill_id: string; bill_name: string; amount_cents: string; bill_repeats: Plan["bills"][number]["schedule"]; next_due_date: string };
+type BillRow = { bill_id: string; bill_name: string; amount_cents: string; bill_repeats: Plan["bills"][number]["schedule"]; next_due_date: string; end_date: string | null };
 type PurchaseRow = { purchase_id: string; purchase_name: string; amount_cents: string; purchase_date: string };
 type ContributionRow = { savings_contr_id: string; savings_contr_name: string; amount_cents: string; savings_schedule: Plan["savings"]["contributions"][number]["schedule"]; savings_contr_date: string };
 
@@ -51,7 +51,8 @@ async function readPlan(client: PoolClient, userId: string): Promise<PlanSnapsho
     SELECT current_savings_cents, savings_goal_cents FROM savings WHERE user_id = $1`, [userId])).rows;
   const bills = (await client.query<BillRow>(`
     SELECT bill_id, bill_name, amount_cents, bill_repeats,
-      to_char(next_due_date, 'YYYY-MM-DD') AS next_due_date
+      to_char(next_due_date, 'YYYY-MM-DD') AS next_due_date,
+      to_char(end_date, 'YYYY-MM-DD') AS end_date
     FROM recurring_bills WHERE user_id = $1`, [userId])).rows;
   const purchases = (await client.query<PurchaseRow>(`
     SELECT purchase_id, purchase_name, amount_cents,
@@ -77,7 +78,8 @@ async function readPlan(client: PoolClient, userId: string): Promise<PlanSnapsho
     startingBalance: dollars(options.starting_balance_cents), startDate: options.forecast_start_date,
     horizon: (options.selected_range === "custom" ? "custom" : Number(options.selected_range)) as Plan["horizon"],
     targetDate: options.custom_target_date ?? "",
-    bills: bills.map(row => ({ id: plannerId(userId, row.bill_id), name: row.bill_name, amount: dollars(row.amount_cents), dueDate: row.next_due_date, schedule: row.bill_repeats })),
+    // A NULL cutoff represents an open-ended bill in the saved plan.
+    bills: bills.map(row => ({ id: plannerId(userId, row.bill_id), name: row.bill_name, amount: dollars(row.amount_cents), dueDate: row.next_due_date, schedule: row.bill_repeats, endDate: row.end_date ?? undefined })),
     purchases: purchases.map(row => ({ id: plannerId(userId, row.purchase_id), name: row.purchase_name, amount: dollars(row.amount_cents), date: row.purchase_date })),
     savings: { balance: dollars(saved.current_savings_cents), goal: saved.savings_goal_cents === null ? "" : dollars(saved.savings_goal_cents),
       contributions: contributions.map(row => ({ id: plannerId(userId, row.savings_contr_id), name: row.savings_contr_name, amount: dollars(row.amount_cents), date: row.savings_contr_date, schedule: row.savings_schedule })) },
@@ -107,8 +109,8 @@ async function writePlan(client: PoolClient, userId: string, plan: Plan) {
   // These are plan definitions, not payment history. Replace this user's collections in one transaction.
   await client.query("DELETE FROM recurring_bills WHERE user_id = $1", [userId]);
   for (const bill of plan.bills) {
-    await client.query(`INSERT INTO recurring_bills (user_id,bill_id,bill_name,amount_cents,bill_repeats,next_due_date)
-      VALUES ($1,$2,$3,$4,$5,$6)`, [userId, storedId(userId, bill.id), bill.name, cents(bill.amount), bill.schedule, bill.dueDate]);
+    await client.query(`INSERT INTO recurring_bills (user_id,bill_id,bill_name,amount_cents,bill_repeats,next_due_date,end_date)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)`, [userId, storedId(userId, bill.id), bill.name, cents(bill.amount), bill.schedule, bill.dueDate, bill.endDate ?? null]);
   }
   await client.query("DELETE FROM one_time_purchases WHERE user_id = $1", [userId]);
   for (const purchase of plan.purchases) {

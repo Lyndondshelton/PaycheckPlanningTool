@@ -108,7 +108,7 @@ export function Planner({ userId }: { userId: string }) {
   // Persistence lives outside the form component so editing and SQL concerns stay separate.
   const { plan, setPlan, ready, loadError, importNotice, status: storageStatus, problem,
     hasUnsavedChanges, retryLoad, retrySave } = usePlanPersistence(userId);
-  const [billDraft, setBillDraft] = useState({ name: "", amount: "", dueDate: "", schedule: "monthly" as BillSchedule });
+  const [billDraft, setBillDraft] = useState({ name: "", amount: "", dueDate: "", endDate: "", schedule: "monthly" as BillSchedule });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [billError, setBillError] = useState("");
   const [notice, setNotice] = useState("");
@@ -130,7 +130,7 @@ export function Planner({ userId }: { userId: string }) {
       : previous.savingsCoverDates.filter(item => item !== date) }));
   }
   function clearBill() {
-    setEditingId(null); setBillDraft({ name: "", amount: "", dueDate: "", schedule: "monthly" }); setBillError("");
+    setEditingId(null); setBillDraft({ name: "", amount: "", dueDate: "", endDate: "", schedule: "monthly" }); setBillError("");
   }
   function saveBill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,7 +141,11 @@ export function Planner({ userId }: { userId: string }) {
     if (plan.bills.some(item => item.id !== editingId && item.name === billDraft.name.trim())) {
       setBillError("A bill with this name already exists. Edit that bill or choose another name."); return;
     }
-    const bill: Bill = { ...billDraft, name: billDraft.name.trim(), id: editingId ?? crypto.randomUUID() };
+    if (billDraft.endDate && !isDate(billDraft.endDate)) {
+      setBillError("Enter a valid end date or leave it blank."); return;
+    }
+    // An empty form field represents an open-ended bill in the plan.
+    const bill: Bill = { ...billDraft, endDate: billDraft.endDate || undefined, name: billDraft.name.trim(), id: editingId ?? crypto.randomUUID() };
     setPlan(previous => ({ ...previous, bills: editingId ? previous.bills.map(item => item.id === editingId ? bill : item) : [...previous.bills, bill] }));
     setNotice(`${bill.name} ${editingId ? "updated" : "added"}.`); clearBill(); billNameRef.current?.focus();
   }
@@ -176,7 +180,23 @@ export function Planner({ userId }: { userId: string }) {
   const endDate = forecastEndDate(plan);
 
   return <div className="app-shell">
-    <header className="app-header"><Link href="/" className="brand"><span className="brand-mark"><Icon name="wallet" size={23} /></span>Paycheck<span className="brand-light"> / planner</span></Link><div className="flex items-center gap-6"><span className="header-note"><span className="status-dot" />A little clarity for what’s ahead</span><SignOutButton hasUnsavedChanges={hasUnsavedChanges} /></div></header>
+    <header className="app-header !h-auto flex-wrap gap-x-4 gap-y-2 py-4 sm:py-6">
+      <Link href="/" className="brand">
+        <span className="brand-mark">
+          <Icon name="wallet" size={23} />
+        </span>Paycheck
+        <span className="brand-light"> / planner</span>
+      </Link>
+      <div className="flex items-center gap-6">
+        <span className="header-note">
+          <span className="status-dot" />
+          A little clarity for what’s ahead
+        </span>
+        {/* Keep route navigation beside Sign out, matching the debt page header. */}
+        <Link href="/debt" className="text-button">Debt paydown</Link>
+        <SignOutButton hasUnsavedChanges={hasUnsavedChanges} />
+      </div>
+    </header>
     <main>
       <section className="page-intro"><div><p className="eyebrow">YOUR MONEY, WITH A PLAN</p><h1>See where your next<br className="desktop-break" /> paycheck takes you.</h1><p className="intro-copy">Bring your income and bills together. Know what’s coming in,<br className="desktop-break" /> what’s going out, and what you’ll have left.</p></div><div className="intro-aside"><Icon name="calendar" size={28} /><p>A clearer view.<br /><strong>One payday at a time.</strong></p></div></section>
       {!ready ? <div className="panel loading" role="status">{loadError ? <>
@@ -204,12 +224,13 @@ export function Planner({ userId }: { userId: string }) {
             </div>
           </section>
           <CollapsibleSection headingId="bills-heading" title="Recurring bills" count={plan.bills.length} number="02" kind="bill" description="Give each expense a place in your plan." transactions={
-            plan.bills.length > 0 ? <ul className="bill-list">{sortedBills.map(bill => <li key={bill.id}><span className="bill-icon event-bill"><Icon name="bill" size={18} /></span><div className="bill-detail"><strong>{bill.name}</strong><span>{BILL_SCHEDULES[bill.schedule]} · from {isDate(bill.dueDate) ? formatDate(bill.dueDate, true) : "invalid date"}</span><div className="bill-actions"><button onClick={() => { setEditingId(bill.id); setBillDraft({ name: bill.name, amount: bill.amount, dueDate: bill.dueDate, schedule: bill.schedule }); setBillError(""); billNameRef.current?.focus(); }} aria-label={`Edit ${bill.name}`}>Edit</button><button onClick={() => { update("bills", plan.bills.filter(item => item.id !== bill.id)); if (editingId === bill.id) clearBill(); setNotice(`${bill.name} removed.`); }} aria-label={`Remove ${bill.name}`}>Remove</button></div></div><strong className="bill-amount">{isMoney(bill.amount) ? money(cents(bill.amount)) : "Invalid"}</strong></li>)}</ul> : <p className="px-4 pb-4 text-xs text-[var(--muted)] sm:px-6">No recurring bills saved yet.</p>
+            plan.bills.length > 0 ? <ul className="bill-list">{sortedBills.map(bill => <li key={bill.id}><span className="bill-icon event-bill"><Icon name="bill" size={18} /></span><div className="bill-detail"><strong>{bill.name}</strong><span>{BILL_SCHEDULES[bill.schedule]} · from {isDate(bill.dueDate) ? formatDate(bill.dueDate, true) : "invalid date"}</span>{bill.endDate && isDate(bill.endDate) && <span>Ends {formatDate(bill.endDate, true)}</span>}<div className="bill-actions"><button onClick={() => { setEditingId(bill.id); setBillDraft({ name: bill.name, amount: bill.amount, dueDate: bill.dueDate, endDate: bill.endDate ?? "", schedule: bill.schedule }); setBillError(""); billNameRef.current?.focus(); }} aria-label={`Edit ${bill.name}`}>Edit</button><button onClick={() => { update("bills", plan.bills.filter(item => item.id !== bill.id)); if (editingId === bill.id) clearBill(); setNotice(`${bill.name} removed.`); }} aria-label={`Remove ${bill.name}`}>Remove</button></div></div><strong className="bill-amount">{isMoney(bill.amount) ? money(cents(bill.amount)) : "Invalid"}</strong></li>)}</ul> : <p className="px-4 pb-4 text-xs text-[var(--muted)] sm:px-6">No recurring bills saved yet.</p>
           }>
             <form onSubmit={saveBill} className="form-stack bill-form"><h3>{editingId ? "Edit bill" : "Add a recurring bill"}</h3>
               <Field id="bill-name" label="Bill name"><input ref={billNameRef} id="bill-name" required maxLength={80} placeholder="e.g. Rent or internet" value={billDraft.name} onChange={event => setBillDraft({ ...billDraft, name: event.target.value })} /></Field>
               <div className="field-pair"><Field id="bill-amount" label="Amount"><div className="money-input"><span aria-hidden="true">$</span><input id="bill-amount" type="number" min="0.01" max="1000000000" step="0.01" required placeholder="0.00" value={billDraft.amount} onChange={event => setBillDraft({ ...billDraft, amount: event.target.value })} /></div></Field><Field id="bill-schedule" label="Repeats"><select id="bill-schedule" value={billDraft.schedule} onChange={event => setBillDraft({ ...billDraft, schedule: event.target.value as BillSchedule })}>{Object.entries(BILL_SCHEDULES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field></div>
               <Field id="bill-date" label="Next due date" hint="Repeats from this date, including future years."><input id="bill-date" type="date" min="1900-01-01" max="9998-12-31" required value={billDraft.dueDate} onChange={event => setBillDraft({ ...billDraft, dueDate: event.target.value })} aria-describedby="bill-date-hint" /></Field>
+              <Field id="bill-end-date" label="End date (optional)" hint="Payments stop after this date."><input id="bill-end-date" type="date" min="1900-01-01" max="9998-12-31" value={billDraft.endDate} onChange={event => setBillDraft({ ...billDraft, endDate: event.target.value })} aria-describedby="bill-end-date-hint" /></Field>
               {billError && <p className="field-error" role="alert">{billError}</p>}
               <div className="button-row"><button type="submit" className="button button-secondary"><Icon name={editingId ? "check" : "plus"} size={17} />{editingId ? "Save changes" : "Add bill"}</button>{editingId && <button type="button" className="text-button" onClick={clearBill}>Cancel</button>}</div>
             </form>
