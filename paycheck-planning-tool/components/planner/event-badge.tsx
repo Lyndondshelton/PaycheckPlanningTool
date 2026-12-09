@@ -5,7 +5,8 @@ export const EVENT_LABELS = {
   income: "Income",
   bill: "Bill",
   purchase: "One-time purchase",
-  savings: "Savings transfer",
+  "savings-contribution": "Transfer to savings",
+  savings: "Transfer from savings",
   overdraft: "Potential overdraft",
 } satisfies Record<Transaction["kind"] | "overdraft", string>;
 

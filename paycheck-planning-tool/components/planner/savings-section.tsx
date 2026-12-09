@@ -62,7 +62,7 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
     <aside className="panel min-w-0" aria-labelledby="savings-heading">
       <div className="flex items-start gap-3 px-4 pb-5 pt-6 sm:px-6">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e5f1ec] text-[#27614b]"><Icon name="wallet" size={18} /></span>
-        <div><h2 id="savings-heading">Your savings</h2><p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">A separate view of your financial cushion.</p></div>
+        <div><h2 id="savings-heading">Your savings</h2><p className="mt-1.5 text-xs leading-relaxed text-[var(--muted)]">Planned contributions move money from available cash into savings.</p></div>
       </div>
       <div className="space-y-5 px-4 pb-6 sm:px-6">
         <Field id="savings-balance" label="Current savings balance" error={errors.savingsBalance} hint="Savings on the forecast start date, before planned deposits.">
@@ -130,7 +130,7 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
             </li>)}</ol>}
           </TimelinePagination>
         </details>}
-        <p className="text-[10px] leading-relaxed text-[var(--muted)]">Update your current savings balance manually as it changes. Contributions and selected coverage are plans, not completed bank transactions. Only selected coverage transfers change the main forecast.</p>
+        <p className="text-[10px] leading-relaxed text-[var(--muted)]">Update your current savings balance manually as it changes. Contributions and coverage transfers are part of your forecast.</p>
       </div>
     </aside>
   );
