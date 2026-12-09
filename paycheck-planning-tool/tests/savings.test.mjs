@@ -33,6 +33,20 @@ test("every-payday contributions begin on the first payday at or after their sta
   const rows = forecastSavings(plan({ paySchedule: "biweekly", savings: savings({ contributions: [contribution({ schedule: "payday" })] }) }));
   assert.deepEqual(rows.map(row => row.date), ["2026-11-09", "2026-11-23"]);
 });
+test("contribution end dates include the last scheduled day for calendar and payday schedules", () => {
+  for (const [schedule, endDate, expected] of [
+    ["weekly", "2026-11-04", ["2026-10-28", "2026-11-04"]],
+    ["payday", "2026-11-09", ["2026-11-09"]],
+    ["payday", "2026-11-08", []],
+  ]) {
+    const entry = contribution({ schedule, endDate });
+    const input = plan({ paySchedule: "biweekly", savings: savings({ contributions: [entry] }) });
+    assert.deepEqual(forecastSavings(input).map(row => row.date), expected);
+    assert.equal(restorePlan(input).savings.contributions[0].endDate, endDate);
+  }
+  assert.ok(savingsContributionError(contribution({ endDate: "2026-10-27" })));
+  assert.ok(savingsContributionError(contribution({ endDate: "invalid" })));
+});
 test("coincident twice-monthly paydays produce two savings contributions", () => {
   const rows = forecastSavings(plan({ startDate: "2027-02-01", nextPayday: "2027-02-28", horizon: 28,
     paySchedule: "semimonthly", firstPayDay: 30, secondPayDay: 31,

@@ -16,7 +16,7 @@ type SettingsRow = { starting_balance_cents: string; forecast_start_date: string
 type SavingsRow = { current_savings_cents: string; savings_goal_cents: string | null };
 type BillRow = { bill_id: string; bill_name: string; amount_cents: string; bill_repeats: Plan["bills"][number]["schedule"]; next_due_date: string; end_date: string | null };
 type PurchaseRow = { purchase_id: string; purchase_name: string; amount_cents: string; purchase_date: string };
-type ContributionRow = { savings_contr_id: string; savings_contr_name: string; amount_cents: string; savings_schedule: Plan["savings"]["contributions"][number]["schedule"]; savings_contr_date: string };
+type ContributionRow = { savings_contr_id: string; savings_contr_name: string; amount_cents: string; savings_schedule: Plan["savings"]["contributions"][number]["schedule"]; savings_contr_date: string; end_date: string | null };
 
 /** pg returns BIGINT as text. Reject unsafe values rather than rounding stored money. */
 export function dollars(value: string): string {
@@ -60,7 +60,8 @@ async function readPlan(client: PoolClient, userId: string): Promise<PlanSnapsho
     FROM one_time_purchases WHERE user_id = $1`, [userId])).rows;
   const contributions = (await client.query<ContributionRow>(`
     SELECT savings_contr_id, savings_contr_name, amount_cents, savings_schedule,
-      to_char(savings_contr_date, 'YYYY-MM-DD') AS savings_contr_date
+      to_char(savings_contr_date, 'YYYY-MM-DD') AS savings_contr_date,
+      to_char(end_date, 'YYYY-MM-DD') AS end_date
     FROM savings_contributions WHERE user_id = $1`, [userId])).rows;
   const coverage = (await client.query<{ coverage_date: string }>(`
     SELECT to_char(coverage_date, 'YYYY-MM-DD') AS coverage_date
@@ -82,7 +83,8 @@ async function readPlan(client: PoolClient, userId: string): Promise<PlanSnapsho
     bills: bills.map(row => ({ id: plannerId(userId, row.bill_id), name: row.bill_name, amount: dollars(row.amount_cents), dueDate: row.next_due_date, schedule: row.bill_repeats, endDate: row.end_date ?? undefined })),
     purchases: purchases.map(row => ({ id: plannerId(userId, row.purchase_id), name: row.purchase_name, amount: dollars(row.amount_cents), date: row.purchase_date })),
     savings: { balance: dollars(saved.current_savings_cents), goal: saved.savings_goal_cents === null ? "" : dollars(saved.savings_goal_cents),
-      contributions: contributions.map(row => ({ id: plannerId(userId, row.savings_contr_id), name: row.savings_contr_name, amount: dollars(row.amount_cents), date: row.savings_contr_date, schedule: row.savings_schedule })) },
+      // A NULL end date represents an open-ended contribution.
+      contributions: contributions.map(row => ({ id: plannerId(userId, row.savings_contr_id), name: row.savings_contr_name, amount: dollars(row.amount_cents), date: row.savings_contr_date, schedule: row.savings_schedule, endDate: row.end_date ?? undefined })) },
     savingsCoverDates: coverage.map(row => row.coverage_date),
   });
 }
@@ -120,8 +122,8 @@ async function writePlan(client: PoolClient, userId: string, plan: Plan) {
   await client.query("DELETE FROM savings_contributions WHERE user_id = $1", [userId]);
   for (const entry of plan.savings.contributions) {
     await client.query(`INSERT INTO savings_contributions
-      (user_id,savings_contr_id,savings_contr_name,amount_cents,savings_schedule,savings_contr_date)
-      VALUES ($1,$2,$3,$4,$5,$6)`, [userId, storedId(userId, entry.id), entry.name, cents(entry.amount), entry.schedule, entry.date]);
+      (user_id,savings_contr_id,savings_contr_name,amount_cents,savings_schedule,savings_contr_date,end_date)
+      VALUES ($1,$2,$3,$4,$5,$6,$7)`, [userId, storedId(userId, entry.id), entry.name, cents(entry.amount), entry.schedule, entry.date, entry.endDate ?? null]);
   }
   await client.query("DELETE FROM savings_coverage_selections WHERE user_id = $1", [userId]);
   for (const date of plan.savingsCoverDates) {
