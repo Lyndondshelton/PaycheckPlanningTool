@@ -68,13 +68,13 @@ export function ForecastTimeline({ rows, plan, lowest, coverage, onCoverageChang
       {!rows.length ? (
         <div className="no-transactions">
           <Icon name="calendar" size={25} /><h3>No transactions in this window</h3>
-          <p>Your balance stays at {money(opening)}. Add a bill or purchase, or choose a longer forecast.</p>
+          <p>Your balance stays at {money(opening)}. Add a transaction or choose a longer forecast.</p>
         </div>
       ) : (
         <TimelinePagination key={`${plan.startDate}/${endDate}`} rows={rows} label="Transaction timeline pages">
           {pageRows => <div className="table-scroll">
             <table className="forecast-table">
-              <caption className="sr-only">Income, bills, one-time purchases, and closing balances on days with transactions. Potential overdrafts mark days ending below zero.</caption>
+              <caption className="sr-only">Income, bills, purchases, savings transfers, and closing balances on days with transactions. Potential overdrafts mark days ending below zero.</caption>
               <colgroup><col style={{ width: "56%" }} /><col style={{ width: "21%" }} /><col style={{ width: "23%" }} /></colgroup>
               <thead><tr><th scope="col">Date & transaction</th><th scope="col">In / out</th><th scope="col">Balance</th></tr></thead>
               <tbody>

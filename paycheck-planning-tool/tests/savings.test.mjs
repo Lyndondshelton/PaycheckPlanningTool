@@ -7,11 +7,16 @@ const contribution = (overrides = {}) => ({ id: "saving", name: "Emergency fund"
 const plan = (overrides = {}) => ({ ...createPlan("2026-10-26"), income: "100", paySchedule: "weekly", ...overrides });
 const savings = (overrides = {}) => ({ ...createSavingsPlan(), balance: "100", contributions: [contribution()], ...overrides });
 
-test("planned savings and current savings never alter the main cash forecast", () => {
+test("planned contributions move cash into savings through the end date", () => {
   const base = plan();
-  const withSavings = { ...base, savings: savings({ balance: "5000", goal: "10000" }) };
-  assert.deepEqual(forecast(withSavings), forecast(base));
-  assert.ok(forecastSavings(withSavings).length > 0);
+  const withSavings = { ...base, savings: savings({ balance: "5000", goal: "10000",
+    contributions: [contribution({ endDate: "2026-10-28" })] }) };
+  const cash = forecast(withSavings);
+  const transfer = cash.find(row => row.date === "2026-10-28");
+  assert.equal(transfer.expenses, 2510);
+  assert.equal(transfer.transactions[0].kind, "savings-contribution");
+  assert.equal(forecastSavings(withSavings).at(-1).balance, 502510);
+  assert.equal(cash.at(-1).balance, forecast(base).at(-1).balance - 2510);
   assert.deepEqual(forecast({ ...base, savings: savings({ balance: "invalid", goal: "-1" }) }), forecast(base));
 });
 test("one-time, weekly, and biweekly savings schedules recur on calendar dates", () => {
@@ -104,7 +109,7 @@ test("coverage uses the largest cash deficit and current savings, never projecte
   const cashRows = forecast(input);
   const lowest = Math.min(-5000, ...cashRows.map(row => row.balance));
   assert.equal(forecastSavings(input).at(-1).balance, 102500);
-  assert.equal(savingsCoverage(input.savings.balance, lowest).uncovered, 7500);
+  assert.equal(savingsCoverage(input.savings.balance, lowest).uncovered, 107500);
 });
 test("savings storage round trips, rejects corrupted settings, and migrates old plans without losing entries", () => {
   const input = plan({ savings: savings() });

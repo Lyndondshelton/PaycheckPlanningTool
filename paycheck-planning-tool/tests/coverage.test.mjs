@@ -32,7 +32,8 @@ test("partial savings coverage uses all available funds and leaves the shortfall
 test("same-day planned deposits are available before coverage is applied", () => {
   const result = forecastPlan(plan({ savings: { balance: "40", goal: "", contributions: [deposit({ amount: "60" })] }, savingsCoverDates: ["2026-10-28"] }));
   assert.equal(result.coverage["2026-10-28"].available, 10000);
-  assert.equal(result.cash[0].balance, 0);
+  assert.equal(result.coverage["2026-10-28"].beforeCoverage, -16000);
+  assert.equal(result.cash[0].balance, -6000);
   assert.equal(result.savings[0].amount, 6000);
   assert.equal(result.savings[0].withdrawal, 10000);
   assert.equal(result.savings[0].balance, 0);
@@ -42,9 +43,9 @@ test("future savings are never borrowed to cover an earlier deficit", () => {
     savingsCoverDates: ["2026-10-28", "2026-10-30"] }));
   assert.equal(result.coverage["2026-10-28"].available, 0);
   assert.equal(result.coverage["2026-10-28"].remainingShortfall, 10000);
-  assert.equal(result.coverage["2026-10-30"].transferred, 10000);
-  assert.deepEqual(result.cash.map(row => row.balance), [-10000, 0]);
-  assert.equal(result.savings.at(-1).balance, 5000);
+  assert.equal(result.coverage["2026-10-30"].transferred, 15000);
+  assert.deepEqual(result.cash.map(row => row.balance), [-10000, -10000]);
+  assert.equal(result.savings.at(-1).balance, 0);
 });
 test("multiple coverage days consume savings once and incorporate intervening deposits", () => {
   const input = plan({ bills: [bill({ amount: "80", dueDate: "2026-10-27" }), bill({ id: "second", amount: "50", dueDate: "2026-10-29" })],
@@ -52,9 +53,9 @@ test("multiple coverage days consume savings once and incorporate intervening de
     savingsCoverDates: ["2026-10-29", "2026-10-27"] });
   const original = JSON.stringify(input);
   const result = forecastPlan(input);
-  assert.deepEqual(result.cash.map(row => row.balance), [0, 0]);
-  assert.deepEqual(result.savings.map(row => row.balance), [2000, 2000]);
-  assert.deepEqual(result.savings.map(row => row.withdrawal), [8000, 5000]);
+  assert.deepEqual(result.cash.map(row => row.balance), [0, -3000]);
+  assert.deepEqual(result.savings.map(row => row.balance), [2000, 0]);
+  assert.deepEqual(result.savings.map(row => row.withdrawal), [8000, 7000]);
   assert.equal(JSON.stringify(input), original);
 });
 test("savings cannot be spent twice on consecutive deficits", () => {
@@ -107,7 +108,7 @@ test("coverage can resolve an opening deficit even without other cash transactio
 test("coverage conserves money and handles fractional currency precisely", () => {
   const result = forecastPlan(plan({ bills: [bill({ amount: "0.30" })], savings: { balance: "0.10", goal: "", contributions: [deposit({ amount: "0.20" })] }, savingsCoverDates: ["2026-10-28"] }));
   assert.equal(result.coverage["2026-10-28"].transferred, 30);
-  assert.equal(result.cash.at(-1).balance + result.savings.at(-1).balance, 0);
+  assert.equal(result.cash.at(-1).balance + result.savings.at(-1).balance, -20);
 });
 test("coverage choices persist and older plans receive an empty selection without data loss", () => {
   const input = plan({ savingsCoverDates: ["2026-10-28"] });

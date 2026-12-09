@@ -7,6 +7,8 @@
 .event-income { --event-color: var(--income); --event-background: var(--income-bg); }
 .event-bill { --event-color: var(--bill); --event-background: var(--bill-bg); }
 .event-purchase { --event-color: var(--purchase); --event-background: var(--purchase-bg); }
+/* Amber marks outgoing contributions. Teal marks incoming coverage. */
+.event-savings-contribution { --event-color: #87500f; --event-background: #fff5e3; }
 .event-savings { --event-color: #1b747c; --event-background: #edf7f8; }
 .event-overdraft { --event-color: var(--danger); --event-background: var(--overdraft-bg); }
 .section-number[class*="event-"], .bill-icon[class*="event-"] { color: var(--event-color); background: var(--event-background); }

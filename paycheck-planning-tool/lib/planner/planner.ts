@@ -92,7 +92,7 @@ export type Plan = {
 export type Transaction = {
   id: string;
   name: string;
-  kind: "income" | "bill" | "purchase" | "savings";
+  kind: "income" | "bill" | "purchase" | "savings-contribution" | "savings";
   amount: number
 };
 export type ForecastDay = {
@@ -331,8 +331,11 @@ export function forecastPlan(plan: Plan): PlanForecast {
   for (const date of [...dates].sort()) {
     const cashDay = cashByDate.get(date);
     const savingsDay = savingsByDate.get(date);
-    savingsBalance += savingsDay?.amount ?? 0;
-    cashBalance += (cashDay?.income ?? 0) - (cashDay?.expenses ?? 0);
+    // Move planned contributions from cash to savings before applying overdraft coverage.
+    const contributed = savingsDay?.amount ?? 0;
+    const outgoing = (cashDay?.expenses ?? 0) + contributed;
+    savingsBalance += contributed;
+    cashBalance += (cashDay?.income ?? 0) - outgoing;
     const beforeCoverage = cashBalance;
     const available = savingsValid ? savingsBalance : null;
     const transfer = selected.has(date) && beforeCoverage < 0 && available !== null
@@ -340,12 +343,15 @@ export function forecastPlan(plan: Plan): PlanForecast {
     cashBalance += transfer;
     savingsBalance -= transfer;
 
-    if (cashDay || selected.has(date) || (date === plan.startDate && beforeCoverage < 0)) {
+    if (cashDay || savingsDay || selected.has(date) || (date === plan.startDate && beforeCoverage < 0)) {
       result.coverage[date] = { beforeCoverage, available, transferred: transfer, remainingShortfall: Math.max(0, -cashBalance) };
       const transactions = [...(cashDay?.transactions ?? [])];
+      for (const contribution of savingsDay?.contributions ?? []) {
+        transactions.push({ ...contribution, id: `savings-contribution:${contribution.id}`, kind: "savings-contribution" });
+      }
       if (transfer > 0) transactions.push({ id: `savings-cover:${date}`, name: "Transfer from savings", kind: "savings", amount: transfer });
-      // Savings transfers affect the running balance but are not salary or bill/purchase spending.
-      result.cash.push({ date, income: cashDay?.income ?? 0, expenses: cashDay?.expenses ?? 0, balance: cashBalance, transactions });
+      // Keep coverage inflows separate from paycheck income and gross cash outflows.
+      result.cash.push({ date, income: cashDay?.income ?? 0, expenses: outgoing, balance: cashBalance, transactions });
     }
     if (savingsDay || transfer > 0) {
       result.savings.push({ date, amount: savingsDay?.amount ?? 0, balance: savingsBalance,
