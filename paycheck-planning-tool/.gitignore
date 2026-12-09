@@ -28,6 +28,7 @@
 # debug
 # Local diagnostic output may contain connection details.
 /log/
+*/logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

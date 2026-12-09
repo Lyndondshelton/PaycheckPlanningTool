@@ -48,7 +48,11 @@ export function normalizePlan(value: unknown): Plan {
     purchases: plan.purchases.map(item => ({ id: item.id, name: item.name.trim(), amount: amount(item.amount), date: item.date })).sort(byId),
     savings: {
       balance: amount(plan.savings.balance), goal: plan.savings.goal === "" ? "" : amount(plan.savings.goal),
-      contributions: plan.savings.contributions.map(item => ({ id: item.id, name: item.name.trim(), amount: amount(item.amount), date: item.date, schedule: item.schedule })).sort(byId),
+      // Preserve optional end dates when normalizing plans for cloud saves.
+      contributions: plan.savings.contributions.map(item => ({
+        id: item.id, name: item.name.trim(), amount: amount(item.amount), date: item.date, schedule: item.schedule,
+        ...(item.endDate === undefined ? {} : { endDate: item.endDate }),
+      })).sort(byId),
     },
     savingsCoverDates: [...plan.savingsCoverDates].sort(),
   };

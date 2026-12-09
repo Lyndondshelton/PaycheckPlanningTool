@@ -13,3 +13,7 @@ app-info.md
 # Generated dependencies and build output are not application source.
 /node_modules/
 /.next/
+*/lib/db/logs/
+
+# migrations
+*/lib/db/migrations/

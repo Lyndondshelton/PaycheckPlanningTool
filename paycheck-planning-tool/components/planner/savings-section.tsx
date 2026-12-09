@@ -9,7 +9,7 @@ import { Field, Icon } from "./ui";
 import { TimelinePagination } from "./timeline-pagination";
 
 type Props = { plan: Plan; projection: PlanForecast; lowestCashBalance: number | null; onChange: (savings: SavingsPlan) => void; onNotice: (notice: string) => void };
-const emptyDraft = () => ({ name: "", amount: "", date: "", schedule: "monthly" as SavingsContribution["schedule"] });
+const emptyDraft = () => ({ name: "", amount: "", date: "", endDate: "", schedule: "monthly" as SavingsContribution["schedule"] });
 
 function GoalProgress({ label, amount, goal, projected = false }: { label: string; amount: number; goal: number; projected?: boolean }) {
   const percent = Math.min(100, Math.round(amount / goal * 100));
@@ -44,13 +44,15 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
   function clearDraft() { setDraft(emptyDraft()); setEditingId(null); setFormError(""); }
   function saveContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const error = savingsContributionError(draft);
+    // The form displays an empty date for an open-ended contribution.
+    const details = { ...draft, endDate: draft.endDate || undefined };
+    const error = savingsContributionError(details);
     if (error) { setFormError(error); return; }
     // Enforce the account's unique contribution names before attempting a cloud save.
     if (savings.contributions.some(item => item.id !== editingId && item.name === draft.name.trim())) {
       setFormError("A contribution with this name already exists. Edit it or choose another name."); return;
     }
-    const contribution = { ...draft, name: draft.name.trim(), id: editingId ?? crypto.randomUUID() };
+    const contribution = { ...details, name: draft.name.trim(), id: editingId ?? crypto.randomUUID() };
     onChange({ ...savings, contributions: editingId ? savings.contributions.map(item => item.id === editingId ? contribution : item) : [...savings.contributions, contribution] });
     onNotice(`${contribution.name} savings contribution ${editingId ? "updated" : "added"}.`);
     clearDraft(); nameRef.current?.focus();
@@ -99,7 +101,8 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
           {!sorted.length ? <p className="px-3 pb-3 text-xs text-[var(--muted)]">No planned contributions yet.</p> : <ul className="m-0 list-none px-3" id="savings-contribution-list">{sorted.map(item => <li key={item.id} className="border-t border-[var(--border)] py-3">
             <div className="flex items-start justify-between gap-2 text-xs"><strong className="min-w-0 break-words">{item.name}</strong><span className="shrink-0">{isMoney(item.amount) ? money(cents(item.amount)) : "Invalid"}</span></div>
             <p className="mt-1 text-[10px] leading-relaxed text-[var(--muted)]">{SAVINGS_SCHEDULES[item.schedule]} · from {isDate(item.date) ? formatDate(item.date, true) : "invalid date"}</p>
-            <div className="mt-2 flex gap-4"><button type="button" className="text-button" aria-label={`Edit savings ${item.name}`} onClick={() => { setEditingId(item.id); setDraft({ name: item.name, amount: item.amount, date: item.date, schedule: item.schedule }); setFormError(""); nameRef.current?.focus(); }}>Edit</button><button type="button" className="text-button" aria-label={`Remove savings ${item.name}`} onClick={() => { onChange({ ...savings, contributions: savings.contributions.filter(entry => entry.id !== item.id) }); if (editingId === item.id) clearDraft(); onNotice(`${item.name} savings contribution removed.`); }}>Remove</button></div>
+            {item.endDate && isDate(item.endDate) && <p className="text-[10px] leading-relaxed text-[var(--muted)]">Ends {formatDate(item.endDate, true)}</p>}
+            <div className="mt-2 flex gap-4"><button type="button" className="text-button" aria-label={`Edit savings ${item.name}`} onClick={() => { setEditingId(item.id); setDraft({ name: item.name, amount: item.amount, date: item.date, endDate: item.endDate ?? "", schedule: item.schedule }); setFormError(""); nameRef.current?.focus(); }}>Edit</button><button type="button" className="text-button" aria-label={`Remove savings ${item.name}`} onClick={() => { onChange({ ...savings, contributions: savings.contributions.filter(entry => entry.id !== item.id) }); if (editingId === item.id) clearDraft(); onNotice(`${item.name} savings contribution removed.`); }}>Remove</button></div>
           </li>)}</ul>}
         </details>
         {errors.savingsContributions && <p className="field-error">{errors.savingsContributions}</p>}
@@ -109,6 +112,9 @@ export function SavingsSection({ plan, projection, lowestCashBalance, onChange, 
           <Field id="savings-amount" label="Amount"><div className="money-input"><span aria-hidden="true">$</span><input id="savings-amount" type="number" required min="0.01" max="1000000000" step="0.01" placeholder="0.00" value={draft.amount} onChange={event => setDraft({ ...draft, amount: event.target.value })} /></div></Field>
           <Field id="savings-schedule" label="Repeats"><select id="savings-schedule" value={draft.schedule} onChange={event => setDraft({ ...draft, schedule: event.target.value as SavingsContribution["schedule"] })}>{Object.entries(SAVINGS_SCHEDULES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
           <Field id="savings-date" label={draft.schedule === "payday" ? "Start saving on or after" : "Next contribution date"} hint={draft.schedule === "payday" ? "Uses your pay schedule, starting with the first eligible payday." : "Contribution dates follow the same calendar rules as bills."}><input id="savings-date" type="date" required min="1900-01-01" max="9998-12-31" value={draft.date} onChange={event => setDraft({ ...draft, date: event.target.value })} aria-describedby="savings-date-hint" /></Field>
+          <Field id="savings-end-date" label="End date (optional)" hint="Scheduled contributions stop after this date.">
+            <input id="savings-end-date" type="date" min={draft.date || "1900-01-01"} max="9998-12-31" value={draft.endDate} onChange={event => setDraft({ ...draft, endDate: event.target.value })} aria-describedby="savings-end-date-hint" />
+          </Field>
           {formError && <p className="field-error" role="alert">{formError}</p>}
           <div className="button-row"><button className="button button-secondary" type="submit"><Icon name={editingId ? "check" : "plus"} size={16} />{editingId ? "Save changes" : "Add contribution"}</button>{editingId && <button className="text-button" type="button" onClick={clearDraft}>Cancel</button>}</div>
         </form>

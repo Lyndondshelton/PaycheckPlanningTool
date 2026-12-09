@@ -13,8 +13,8 @@
     "db:migrate:create": "node-pg-migrate create --config-file lib/db/migrations.config.json --envPath .env.local"
   },
   "dependencies": {
-    "better-auth": "^1.7.14",
-    "next": "16.4.1",
+    "better-auth": "^1.7.30",
+    "next": "^16.5.1",
     "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0"

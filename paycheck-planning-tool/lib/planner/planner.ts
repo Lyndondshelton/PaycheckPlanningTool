@@ -42,6 +42,8 @@ export type Purchase = {
 };
 export type SavingsContribution = {
   id: string; name: string; amount: string; date: string; schedule: keyof typeof SAVINGS_SCHEDULES;
+  /** Last eligible contribution date. Omit for an open-ended schedule. */
+  endDate?: string;
 };
 export type SavingsPlan = {
   balance: string;
@@ -172,6 +174,9 @@ export function savingsContributionError(contribution: Omit<SavingsContribution,
   const error = purchaseError(contribution);
   if (error) return error.replace("purchase", "contribution");
   if (!Object.hasOwn(SAVINGS_SCHEDULES, contribution.schedule)) return "Choose a valid contribution schedule.";
+  if (contribution.endDate !== undefined && (!isDate(contribution.endDate) || contribution.endDate < contribution.date)) {
+    return "Enter a valid end date on or after the contribution start date.";
+  }
 }
 export function savingsErrors(savings: SavingsPlan): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -214,7 +219,7 @@ function scheduledSavings(plan: Plan): SavingsDay[] {
     const date = addDays(plan.startDate, offset);
     const contributions: SavingsDay["contributions"] = [];
     for (const item of plan.savings.contributions) {
-      if (date < item.date) continue;
+      if (date < item.date || (item.endDate && date > item.endDate)) continue;
       const elapsed = (dateValue(date) - dateValue(item.date)) / DAY;
       let count = 0;
       switch (item.schedule) {
@@ -382,6 +387,7 @@ function isSavedSavings(value: unknown): value is SavingsPlan {
   return typeof item.balance === "string" && typeof item.goal === "string"
     && Array.isArray(item.contributions) && item.contributions.every(entry => entry && typeof entry === "object"
       && ["id", "name", "amount", "date"].every(key => typeof entry[key] === "string")
+      && (entry.endDate === undefined || typeof entry.endDate === "string")
       && typeof entry.schedule === "string" && Object.hasOwn(SAVINGS_SCHEDULES, entry.schedule))
     && new Set(item.contributions.map(entry => entry.id)).size === item.contributions.length;
 }
