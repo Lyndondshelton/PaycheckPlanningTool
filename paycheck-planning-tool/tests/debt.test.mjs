@@ -216,3 +216,24 @@ test("saved plans and forms reject malformed values, overpayments, and future ac
   assert.equal(debtPlanError(plan(), today), undefined);
   assert.equal(projectDebt(createDebtPlan(today), today).rows.length, 0);
 });
+
+// Reproduce a 30-day cycle with only ten days remaining when the plan is viewed.
+test("first payment includes interest accrued before today across strategies", () => {
+  const card = debt({ balance: "3500", apr: "10", planned: "100", dueDate: "2026-11-12", lastStatementDate: "2026-10-13" });
+  for (const strategy of ["custom", "avalanche", "snowball"]) {
+    const result = projectDebt(plan({ debts: [card] }), today, strategy, 40);
+    assert.equal(result.rows[0].interest, 2877);
+    assert.equal(result.rows[1].interest, 2818);
+  }
+  assert.ok(debtPlanError(plan({ debts: [{ ...card, lastStatementDate: "2026-11-03" }] }), today));
+});
+
+// New debts and older backups share the opening date until a payment settles interest.
+test("blank and omitted statement dates respect opening balances and recorded payments", () => {
+  for (const lastStatementDate of ["", undefined]) {
+    const input = plan({ asOf: "2026-10-23", debts: [debt({ lastStatementDate, apr: "36.5" })] });
+    assert.equal(projectDebt(input, today).rows[0].interest, 100);
+    input.actuals.push({ id: "p", debtId: "a", amount: "11", interest: "1", date: "2026-10-31" });
+    assert.equal(projectDebt(input, today).rows[0].interest, 18);
+  }
+});
