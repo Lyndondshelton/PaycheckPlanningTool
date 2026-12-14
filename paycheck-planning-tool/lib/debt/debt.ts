@@ -2,7 +2,7 @@
 import { addDays, cents, dateValue, isDate, isMoney } from "../planner/planner.ts";
 
 export const DEBT_SCHEDULES = { weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", yearly: "Yearly" } as const;
-export type Debt = { id: string; name: string; balance: string; apr: string; minimum: string; planned: string; dueDate: string; schedule: keyof typeof DEBT_SCHEDULES };
+export type Debt = { id: string; name: string; balance: string; apr: string; minimum: string; planned: string; lastStatementDate?: string; dueDate: string; schedule: keyof typeof DEBT_SCHEDULES };
 export const DEBT_STRATEGIES = { snowball: "Snowball", avalanche: "Avalanche", custom: "Custom" } as const;
 export const CUSTOM_ROLLOVERS = { snowball: "Snowball — smallest balance first", avalanche: "Avalanche — highest APR first", free: "Free up the money" } as const;
 export type DebtStrategy = keyof typeof DEBT_STRATEGIES;
@@ -87,7 +87,15 @@ export function debtPlanError(value: unknown, today: string): string | undefined
       || fields.some(field => typeof (entry as unknown as Record<string, unknown>)[field] !== "string"))
       || new Set(entries.map(entry => entry.id)).size !== entries.length) return "Invalid or duplicate entries in the debt plan.";
   }
-  for (const debt of plan.debts) { const error = debtError(debt); if (error) return error; }
+  for (const debt of plan.debts) {
+    const error = debtError(debt);
+    if (error) return error;
+    // Older backups omit this field and cleared inputs save an empty string.
+    const statement = debt.lastStatementDate;
+    if (statement !== undefined && statement !== "" && (typeof statement !== "string"
+      || !isDate(statement) || statement < "1900-01-01" || statement > today))
+      return "Last statement date must be a valid date on or before today.";
+  }
   if (plan.extras.some(extra => !nameValid(extra.name) || !positive(extra.amount) || !isDate(extra.date) || extra.date < plan.asOf)) return "Additional payments need a name, positive amount, and date on or after the balance date.";
   if (plan.extras.some(extra => extra.debtId !== "" && !plan.debts.some(debt => debt.id === extra.debtId))) return "Each additional payment must target a debt in this plan.";
   if (plan.strategy === "custom" && plan.extras.some(extra => !extra.debtId)) return "Choose a target debt for each additional payment before using Custom.";
@@ -122,7 +130,17 @@ export function projectDebt(plan: DebtPlan, today: string, strategy = plan.strat
   if (error) throw new Error(error);
   if (strategy === "custom" && plan.extras.some(extra => !extra.debtId)) throw new Error("Choose a target debt for each additional payment before using Custom.");
   const balances = remainingBalances(plan);
-  const accounts = plan.debts.map(debt => ({ debt, principal: balances[debt.id], interest: 0 }));
+  const accounts = plan.debts.map(debt => {
+    // Assume the latest recorded payment settled interest through its date.
+    // ISO dates sort chronologically even for out-of-order payment entries.
+    const start = plan.actuals.reduce((date, payment) =>
+      payment.debtId === debt.id && payment.date > date ? payment.date : date,
+      debt.lastStatementDate || plan.asOf);
+    const elapsedDays = (dateValue(today) - dateValue(start)) / 86400000;
+    const principal = balances[debt.id];
+    const dailyRate = Number(debt.apr) / 36500;
+    return { debt, principal, dailyRate, interest: principal * dailyRate * elapsedDays };
+  });
   const snapshot = () => Object.fromEntries(accounts.map(account => [account.debt.id, account.principal + Math.round(account.interest)]));
   const payoffDates: Record<string, string | null> = Object.fromEntries(accounts.map(account => [account.debt.id, account.principal === 0 ? today : null]));
   const rows: PaymentRow[] = [];
@@ -134,7 +152,7 @@ export function projectDebt(plan: DebtPlan, today: string, strategy = plan.strat
     const date = addDays(today, day);
     const paused = (plan.pauses ?? []).some(pause => pause.startDate <= date && date <= pause.endDate);
     endDate = date;
-    if (day > 0) for (const account of accounts) account.interest += account.principal * Number(account.debt.apr) / 36500;
+    if (day > 0) for (const account of accounts) account.interest += account.principal * account.dailyRate;
     const payments: PaymentRow["payments"] = [];
     let paidInterest = 0;
     function pay(account: typeof accounts[number], budget: number) {

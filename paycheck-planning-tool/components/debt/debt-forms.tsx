@@ -26,6 +26,18 @@ export function DebtForm({ initial, onSave, onCancel }: { initial?: Debt; onSave
       <Field id="debt-apr" label="APR (%)"><input id="debt-apr" type="number" required min="0" max="100" step="0.0001" value={draft.apr} onChange={e => setDraft({ ...draft, apr: e.target.value })} /></Field>
       <Field id="debt-minimum" label="Minimum per due date ($)"><input id="debt-minimum" {...amountProps} value={draft.minimum} onChange={e => setDraft({ ...draft, minimum: e.target.value })} /></Field>
       <Field id="debt-planned" label="Planned per due date ($)"><input id="debt-planned" {...amountProps} value={draft.planned} onChange={e => setDraft({ ...draft, planned: e.target.value })} /></Field>
+      {/* Accrual and recurring payments have independent start dates. */}
+      <div className="sm:col-span-2">
+        <Field id="debt-statement" label="Last statement date (optional)">
+          <input id="debt-statement" {...dateProps} required={false} max={todayString()}
+            aria-describedby="statement-help" value={draft.lastStatementDate ?? ""}
+            onChange={e => setDraft({ ...draft, lastStatementDate: e.target.value })} />
+        </Field>
+        <p id="statement-help" className="mt-1 text-xs leading-5 text-[var(--muted)]">
+          No statement yet? Leave this blank and enter the expected first due date below.
+          Interest will start on the plan’s opening balance date.
+        </p>
+      </div>
       <Field id="debt-due" label="First due date"><input id="debt-due" {...dateProps} value={draft.dueDate} onChange={e => setDraft({ ...draft, dueDate: e.target.value })} /></Field>
       <Field id="debt-schedule" label="Repeats"><select id="debt-schedule" value={draft.schedule} onChange={e => setDraft({ ...draft, schedule: e.target.value as Debt["schedule"] })}>{Object.entries(DEBT_SCHEDULES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
     </div>
